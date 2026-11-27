@@ -19,7 +19,7 @@
 ### Quy ước hệ tọa độ
 
 * **Hệ tọa độ GIS/SSM ($Oxyz$):** Hệ tọa độ Descartes cục bộ, đơn vị **mét ($\text{m}$)**, mặt sân tại cao độ $Z = 0$. Trục $+X$ hướng về phía đông (về phía tòa C), trục $+Y$ hướng về phía bắc và trục $+Z$ hướng thẳng đứng lên trên.
-* **Ánh xạ sang không gian hiển thị Three.js ($Y$-up):** Nhóm hình học SSM được xoay một góc $-\pi/2$ quanh trục $X$ (`SSM_ROTATION_X = -Math.PI / 2`), chuyển đổi $$(X, Y, Z)_{\text{SSM}} \rightarrow (X, Z, -Y)_{\text{Three.js}}$$. Mô hình nền `map.glb` được căn chỉnh thông qua 2 điểm mốc mặt bằng tại mép tòa B `(-5, 30)` m và tòa C `(74, 30)` m (`SCALE_Z = 36`) để đồng bộ tuyệt đối với hệ SSM.
+* **Ánh xạ sang không gian hiển thị Three.js ($Y$-up):** Nhóm hình học SSM được xoay một góc $-\pi/2$ quanh trục $X$ (`SSM_ROTATION_X = -Math.PI / 2`), chuyển đổi $(X, Y, Z)$<sub>SSM</sub> $\rightarrow$ $(X, Z, -Y)$<sub>Three.js</sub>. Mô hình nền `map.glb` được căn chỉnh thông qua 2 điểm mốc mặt bằng tại mép tòa B `(-5, 30)` m và tòa C `(74, 30)` m (`SCALE_Z = 36`) để đồng bộ tuyệt đối với hệ SSM.
 
 ### Lược đồ 6 bảng quan hệ SSM ('src/db/schema.sql')
 
