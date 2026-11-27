@@ -1,0 +1,22 @@
+{
+  "name": "ie402-gis3d",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "IE402 — GIS 3D quản lý cây xanh đô thị (UIT). CSDL SSM, bộ sinh hình học và bản đồ 3D.",
+  "engines": {
+    "node": ">=22.5"
+  },
+  "scripts": {
+    "db:migrate": "node src/db/migrate.js",
+    "db:seed": "node src/db/seed.js",
+    "db:setup": "node src/db/setup.js",
+    "start": "node --disable-warning=ExperimentalWarning src/server/index.js",
+    "map:inspect": "node src/scene/inspect-map-glb.js",
+    "test": "node --test src/geometry/generator.test.js src/db/verify.js src/server/scene-data.test.js src/server/admin.test.js src/scene/orientation.test.js src/scene/map-trees.test.js src/analysis/coverage.test.js src/analysis/intersect3d.test.js"
+  },
+  "dependencies": {
+    "@turf/turf": "^7.4.0",
+    "three": "^0.181.0"
+  }
+}
