@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Bản đồ 3D cây xanh — UIT</title>
+    <link rel="stylesheet" href="/css/app.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "/vendor/three/build/three.module.js",
+          "three/addons/": "/vendor/three/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <div id="app">
+      <header class="topbar">
+        <img src="/assets/uit-logo.png" alt="Logo Trường Đại học Công nghệ Thông tin" width="42" height="42" />
+        <div class="titles">
+          <p class="eyebrow">IE402 · Người dùng</p>
+          <h1>Bản đồ 3D cây xanh đô thị</h1>
+        </div>
+        <p class="place" id="tree-count">Khu giữa tòa B và tòa C</p>
+        <div class="session-actions">
+          <button id="open-login" class="ghost" type="button">Đăng nhập</button>
+          <button id="open-admin" class="ghost" type="button" hidden>Quản trị</button>
+          <button id="logout" class="ghost" type="button" hidden>Đăng xuất</button>
+        </div>
+      </header>
+      <div id="workspace" class="browser-hidden">
+        <aside id="browser">
+          <section>
+            <h2>Tra cứu cây</h2>
+            <label class="field">
+              <span>Mã, loài hoặc tình trạng</span>
+              <input id="search" type="search" placeholder="Ví dụ: CX003, phượng, mới trồng" autocomplete="off" />
+            </label>
+            <label class="field">
+              <span>Lọc tình trạng</span>
+              <select id="status-filter">
+                <option value="">Tất cả tình trạng</option>
+              </select>
+            </label>
+            <div id="tree-list" class="tree-list"></div>
+          </section>
+          <section>
+            <h2>Lớp hiển thị</h2>
+            <label class="check"><input type="checkbox" data-layer="boundary" /> Ranh giới nghiên cứu</label>
+            <label class="check"><input type="checkbox" data-layer="trees" checked /> Cây xanh</label>
+            <label class="check"><input type="checkbox" data-layer="wireframe" /> Lưới tam giác SSM</label>
+            <ul class="legend">
+              <li><i style="background:#6d4428"></i> Thân cây</li>
+              <li><i style="background:#2f8f46"></i> Sinh trưởng tốt</li>
+              <li><i style="background:#c4922a"></i> Cần cắt tỉa</li>
+              <li><i style="background:#c25b32"></i> Sâu bệnh nhẹ</li>
+              <li><i style="background:#2a8f86"></i> Mới trồng</li>
+            </ul>
+            <p class="note">Đơn vị mét. Trục X về phía Tòa C, trục Y về phía bắc, trục Z hướng lên. Cây, Tòa B, Tòa C và ranh giới lấy từ map.glb. Lưới SSM của công trình chỉ hiện khi bật ô trên, hoặc khi kiểm tra giao nhau 3D. Công trình thêm mới trong quản trị hiện bằng khối SSM. Loài cây là nhãn theo hình dạng, không phải kết quả khảo sát.</p>
+          </section>
+          <section>
+            <h2>Phân tích không gian</h2>
+            <button id="run-coverage" class="action" type="button">Phân tích che phủ</button>
+            <dl id="coverage-result" class="metrics" hidden></dl>
+            <label class="check"><input id="layer-coverage" type="checkbox" data-layer="coverage" /> Vùng che phủ</label>
+            <ul class="legend">
+              <li><i style="background:#1aa6a6"></i> Che phủ đã gộp</li>
+              <li><i style="background:#0a4f48"></i> Tán chồng lặp</li>
+            </ul>
+            <button id="run-clash" class="action action-warm" type="button">Kiểm tra giao nhau 3D</button>
+            <p id="clash-summary" class="note" hidden></p>
+            <p id="clash-empty" class="empty" hidden></p>
+            <div id="clash-list" class="tree-list"></div>
+            <p class="note">Hai phép này chỉ đọc cây, tán và công trình. Không ghi vào cơ sở dữ liệu. Vàng là tiếp xúc biên, đỏ là giao nhau có phần thể tích chung.</p>
+          </section>
+        </aside>
+        <div id="stage">
+          <canvas id="view"></canvas>
+          <button id="toggle-browser" type="button" aria-expanded="false" aria-controls="browser">Hiện bảng</button>
+          <button id="reset-view" type="button">Đặt lại góc nhìn</button>
+          <div id="compass" title="Hướng bắc (+Y)"><span>B</span></div>
+          <p id="hint">Nhấp cây trên mô hình hoặc công trình để tra cứu. Kéo để xoay, cuộn để phóng, chuột phải để kéo bản đồ.</p>
+          <aside id="info" hidden>
+            <div class="info-head">
+              <div>
+                <p id="info-kicker"></p>
+                <h2 id="info-title"></h2>
+              </div>
+              <button id="info-close" type="button">Đóng</button>
+            </div>
+            <dl id="info-fields"></dl>
+          </aside>
+          <div id="loading">
+            <p id="loading-text">Đang tải…</p>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="login-modal" class="modal-backdrop" hidden>
+      <form id="login-form" class="modal">
+        <h2>Đăng nhập quản trị</h2>
+        <p class="note">Người xem vẫn tra cứu và phân tích mà không cần đăng nhập.</p>
+        <label class="field"><span>Tài khoản</span><input name="username" autocomplete="username" required /></label>
+        <label class="field"><span>Mật khẩu</span><input name="password" type="password" autocomplete="current-password" required /></label>
+        <p id="login-error" class="form-error" hidden></p>
+        <div class="form-actions">
+          <button class="ghost" type="button" id="login-cancel">Hủy</button>
+          <button class="action" type="submit">Đăng nhập</button>
+        </div>
+      </form>
+    </div>
+    <aside id="admin" hidden>
+      <div class="admin-head">
+        <h2>Quản trị dữ liệu</h2>
+        <button id="admin-close" class="ghost" type="button">Đóng</button>
+      </div>
+      <div class="tabs">
+        <button type="button" class="tab" data-tab="trees" aria-selected="true">Cây xanh</button>
+        <button type="button" class="tab" data-tab="buildings">Công trình</button>
+      </div>
+      <button id="admin-add" class="action" type="button">Thêm cây</button>
+      <div id="admin-list" class="tree-list admin-list"></div>
+    </aside>
+    <div id="record-modal" class="modal-backdrop" hidden>
+      <form id="record-form" class="modal"></form>
+    </div>
+    <div id="confirm-modal" class="modal-backdrop" hidden>
+      <form id="confirm-form" class="modal">
+        <h2>Xác nhận xóa</h2>
+        <p id="confirm-text"></p>
+        <div class="form-actions">
+          <button class="ghost" type="button" id="confirm-cancel">Hủy</button>
+          <button class="action action-warm" type="submit">Xóa</button>
+        </div>
+      </form>
+    </div>
+    <script type="module" src="/js/main.js"></script>
+  </body>
+</html>
