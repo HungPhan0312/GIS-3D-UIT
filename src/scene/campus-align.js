@@ -1,16 +1,3 @@
-/**
- * Căn map.glb (glTF đã Y-up sau GLTFLoader) vào hệ hiển thị Three.js.
- *
- * Mốc mặt bằng đo trên cảnh đã load: model.x là glTF X, model.y là glTF Z.
- * Hai số này trùng đỉnh buffer trước khi node xoay +90° quanh X, nên mép
- * tòa B và tòa C vẫn đưa tới mặt trong của hai khối trên map.glb.
- * glTF Y là cao độ, hướng lên. Không xoay thêm quanh X.
- *
- * SSM nằm ở group khác, xoay đúng một lần -90° quanh X, nên mét (X, Y, Z)
- * thành (X, Z, -Y). Rig nền dùng cùng quy ước: yaw quanh Y, scale Z âm để
- * mặt bằng khớp z = -Y, scale Y dương để nóc nhà cao hơn mặt sân.
- */
-
 export const CAMPUS_MODEL_URL = "/assets/map.glb";
 
 export const CAMPUS_ANCHORS = {
@@ -24,10 +11,7 @@ export const CAMPUS_ANCHORS = {
   },
 };
 
-/** Cao độ mặt sân trong glTF (Y-up), đưa về y = 0 của Three.js. */
 export const Y_GROUND = 0;
-
-/** Mét trên một đơn vị model theo phương đứng. */
 export const SCALE_Z = 36;
 
 export function resolveCampusAlignment(anchors = CAMPUS_ANCHORS) {
@@ -58,10 +42,6 @@ export function resolveCampusAlignment(anchors = CAMPUS_ANCHORS) {
   };
 }
 
-/**
- * Điểm glTF (x, y, z), y hướng lên, sau rig căn chỉnh.
- * Mặt bằng (x, z) = (model.x, model.y) của mốc.
- */
 export function modelPointToThree(alignment, x, y, z) {
   const cos = Math.cos(alignment.rotationY);
   const sin = Math.sin(alignment.rotationY);
