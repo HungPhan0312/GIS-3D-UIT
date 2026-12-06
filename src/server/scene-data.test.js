@@ -67,7 +67,7 @@ test("API cảnh đọc topo SSM và căn mốc tòa B, tòa C", () => {
 
   const alignment = resolveCampusAlignment();
   assert.ok(alignment.scale.y > 0);
-  assert.ok(alignment.scale.z > 0);
+  assert.ok(alignment.scale.z < 0);
   for (const anchor of [CAMPUS_ANCHORS.buildingB, CAMPUS_ANCHORS.buildingC]) {
     const point = modelPointToThree(alignment, anchor.model.x, alignment.yGround, anchor.model.y);
     assert.ok(Math.abs(point.x - anchor.meter.x) < 1e-6);
