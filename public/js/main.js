@@ -117,7 +117,6 @@ function showInfo(id, pickedBody) {
       ["Bán kính tán", meters(record.banKinhTan)],
       ["Tình trạng", record.tinhTrang],
       ["Gốc (X, Y, Z)", `${coord(record.x0)}, ${coord(record.y0)}, ${coord(record.z0)} m`],
-      ["Nguồn hình", record.source === "map" ? "Mesh map.glb" : "Khối SSM (cây thêm mới)"],
       ["Topo SSM", topo.join("\n")],
     ];
     for (const [label, value] of rows) infoFields.append(field(label, value));
@@ -135,7 +134,6 @@ function showInfo(id, pickedBody) {
       ["Tên công trình", record.tenCongTrinh],
       ["Tâm (X, Y, Z)", center],
       ["Kích thước dài × rộng × cao", size],
-      ["Nguồn hình", record.source === "map" ? "Mesh map.glb" : "Khối SSM"],
       ["Topo SSM", record.bodies.map(bodyLine).join("\n")],
     ];
     for (const [label, value] of rows) infoFields.append(field(label, value));
