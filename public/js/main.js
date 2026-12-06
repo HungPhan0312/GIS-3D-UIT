@@ -3,6 +3,7 @@ import { STATUS_COLOR } from "./ssm-mesh.js";
 import { Viewer } from "./viewer.js";
 
 const viewer = new Viewer(document.querySelector("#view"));
+globalThis.__viewer = viewer;
 const loading = document.querySelector("#loading");
 const loadingText = document.querySelector("#loading-text");
 const list = document.querySelector("#tree-list");
