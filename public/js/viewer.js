@@ -7,15 +7,30 @@ function easeInOut(t) {
   return t < 0.5 ? 4 * t * t * t : 1 - ((-2 * t + 2) ** 3) / 2;
 }
 
-/** Góc giữa tia nhìn và mặt phẳng ngang. */
-const VIEW_ELEVATION = (42 * Math.PI) / 180;
-
-/** Một lần xoay SSM: (X, Y, Z) → (X, Z, -Y). Không dùng +π/2. */
+const VIEW_ELEVATION = (26 * Math.PI) / 180;
+const VIEW_BEARING = (13 * Math.PI) / 180;
 export const SSM_ROTATION_X = -Math.PI / 2;
+const GIS_AXIS_Y = 30;
 
-/** GIS/SSM (X, Y, Z), Z hướng lên → Three.js (X, Z, -Y), Y hướng lên. */
 export function gisToWorld(x, y, z) {
-  return new THREE.Vector3(x, z, -y);
+  const yOnMap = 2 * GIS_AXIS_Y - y;
+  return new THREE.Vector3(x, z, -yOnMap);
+}
+
+export function displayAlignment(alignment) {
+  return {
+    rotationY: -alignment.rotationY,
+    scale: {
+      x: alignment.scale.x,
+      y: alignment.scale.y,
+      z: -alignment.scale.z,
+    },
+    position: {
+      x: alignment.position.x,
+      y: alignment.position.y,
+      z: -2 * GIS_AXIS_Y - alignment.position.z,
+    },
+  };
 }
 
 export function framePose(centerX, centerY, centerZ, span) {
@@ -23,7 +38,11 @@ export function framePose(centerX, centerY, centerZ, span) {
   const horizontal = distance * Math.cos(VIEW_ELEVATION);
   const height = distance * Math.sin(VIEW_ELEVATION);
   return {
-    position: gisToWorld(centerX - span * 0.05, centerY - horizontal, centerZ + height),
+    position: gisToWorld(
+      centerX + horizontal * Math.sin(VIEW_BEARING),
+      centerY + horizontal * Math.cos(VIEW_BEARING),
+      centerZ + height,
+    ),
     target: gisToWorld(centerX, centerY, centerZ),
   };
 }
@@ -56,17 +75,30 @@ export class Viewer {
     this.renderer.setClearColor(0xd5e4ee, 1);
 
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(48, 1, 0.2, 4000);
+    this.camera = new THREE.PerspectiveCamera(22, 1, 0.2, 4000);
     this.camera.up.set(0, 1, 0);
 
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.08;
-    this.controls.zoomToCursor = true;
+    this.controls.zoomToCursor = false;
     this.controls.screenSpacePanning = true;
-    this.controls.maxPolarAngle = Math.PI / 2 - 0.04;
+    this.controls.rotateSpeed = 1;
+    this.controls.panSpeed = 1;
+    this.controls.zoomSpeed = 1.1;
+    this.controls.maxPolarAngle = (88 * Math.PI) / 180;
+    this.controls.minPolarAngle = 0.02;
     this.controls.minDistance = 6;
     this.controls.maxDistance = 900;
+    this.controls.mouseButtons = {
+      LEFT: THREE.MOUSE.ROTATE,
+      MIDDLE: THREE.MOUSE.DOLLY,
+      RIGHT: THREE.MOUSE.PAN,
+    };
+    this.controls.touches = {
+      ONE: THREE.TOUCH.ROTATE,
+      TWO: THREE.TOUCH.DOLLY_PAN,
+    };
 
     const hemi = new THREE.HemisphereLight(0xf4f7fb, 0x8d7b63, 1.05);
     hemi.position.set(0, 120, 0);
@@ -109,9 +141,13 @@ export class Viewer {
     this.camera.position.copy(opening.position);
     this.controls.target.copy(opening.target);
 
+    canvas.addEventListener("contextmenu", (event) => event.preventDefault());
     canvas.addEventListener("pointerdown", (event) => {
+      const pan = event.button === 2 || event.shiftKey || event.ctrlKey || event.metaKey;
+      this.controls.mouseButtons.LEFT = pan ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE;
       this.pointerDown = { x: event.clientX, y: event.clientY };
-    });
+      if (event.button === 0 || event.button === 2) this.canvas.style.cursor = "grabbing";
+    }, true);
     canvas.addEventListener("pointerup", (event) => this.onPointerUp(event));
     canvas.addEventListener("pointermove", (event) => this.onPointerMove(event));
 
@@ -219,9 +255,10 @@ export class Viewer {
     });
     const rig = new THREE.Group();
     rig.name = "campus-rig";
-    rig.rotation.y = alignment.rotationY;
-    rig.scale.set(alignment.scale.x, alignment.scale.y, alignment.scale.z);
-    rig.position.set(alignment.position.x, alignment.position.y, alignment.position.z);
+    const shown = displayAlignment(alignment);
+    rig.rotation.y = shown.rotationY;
+    rig.scale.set(shown.scale.x, shown.scale.y, shown.scale.z);
+    rig.position.set(shown.position.x, shown.position.y, shown.position.z);
     rig.add(gltf.scene);
     rig.updateMatrixWorld(true);
     gltf.scene.traverse((node) => {
@@ -434,6 +471,7 @@ export class Viewer {
       if (!record) continue;
       const holder = new THREE.Group();
       holder.name = binding.maCongTrinh;
+      holder.position.copy(gisToWorld(0, 0, 0));
       holder.userData = {
         id: record.id,
         kind: "congTrinh",
@@ -602,7 +640,7 @@ export class Viewer {
 
   studyPose() {
     const { center, span } = this.study;
-    return framePose(center.x, center.y, center.z, span * 2.2);
+    return framePose(center.x, center.y, center.z, span * 8.4);
   }
 
   snap(position, target) {
@@ -627,7 +665,7 @@ export class Viewer {
     const group = this.objects.get(id);
     if (!group) return;
     const focus = group.userData.focus ?? [0, 0, 0];
-    const distance = 30;
+    const distance = 55;
     const horizontal = distance * Math.cos(VIEW_ELEVATION);
     const height = distance * Math.sin(VIEW_ELEVATION);
     this.fly(
@@ -788,6 +826,10 @@ export class Viewer {
   }
 
   onPointerMove(event) {
+    if (this.pointerDown) {
+      this.canvas.style.cursor = "grabbing";
+      return;
+    }
     const hit = this.intersect(event);
     this.canvas.style.cursor = hit ? "pointer" : "grab";
   }
@@ -798,12 +840,23 @@ export class Viewer {
     this.pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
     this.raycaster.setFromCamera(this.pointer, this.camera);
     const hits = this.raycaster.intersectObjects(this.pickables, false);
-    return hits[0] ?? null;
+    const hit = hits[0];
+    if (!hit || this.campusBlocks(hit.distance)) return null;
+    return hit;
+  }
+
+  campusBlocks(distance) {
+    const found = [];
+    for (const mesh of this.campusMeshes.values()) {
+      THREE.Mesh.prototype.raycast.call(mesh, this.raycaster, found);
+      if (found.some((item) => item.distance < distance - 0.25)) return true;
+    }
+    return false;
   }
 
   northAngle() {
     this.northOrigin.copy(this.controls.target);
-    this.northTip.copy(this.controls.target).add(new THREE.Vector3(0, 0, -8));
+    this.northTip.copy(this.controls.target).add(new THREE.Vector3(0, 0, 8));
     this.northOrigin.project(this.camera);
     this.northTip.project(this.camera);
     return Math.atan2(this.northTip.x - this.northOrigin.x, this.northTip.y - this.northOrigin.y);
