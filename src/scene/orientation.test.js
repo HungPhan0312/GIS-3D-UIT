@@ -14,7 +14,7 @@ import { migrate } from "../db/migrate.js";
 import { seedDatabase } from "../db/seed.js";
 import { buildScenePayload } from "../server/scene-data.js";
 import { modelPointToThree, resolveCampusAlignment } from "./campus-align.js";
-import { SSM_ROTATION_X, framePose } from "../../public/js/viewer.js";
+import { SSM_ROTATION_X, applySsmFrame, framePose, gisToWorld } from "../../public/js/viewer.js";
 
 function freshDb() {
   const db = new DatabaseSync(":memory:");
@@ -137,6 +137,23 @@ test("map.glb chỉ yaw quanh Y, nóc cao hơn mặt sân", async () => {
   assert.ok(Math.abs(probe.x - expected.x) < 1e-4);
   assert.ok(Math.abs(probe.y - expected.y) < 1e-4);
   assert.ok(Math.abs(probe.z - expected.z) < 1e-4);
+});
+
+test("ranh giới và lưới SSM trùng chỗ cây trên bản đồ", () => {
+  const group = new Group();
+  applySsmFrame(group);
+  group.updateMatrixWorld(true);
+  const samples = [
+    [32.07, 5.93, -1.44],
+    [-5.66, 37.38, 23.22],
+    [77.96, 18.17, 7.92],
+    [0, 30, 0],
+  ];
+  for (const [x, y, z] of samples) {
+    const world = new Vector3(x, y, z).applyMatrix4(group.matrixWorld);
+    const expected = gisToWorld(x, y, z);
+    assert.ok(world.distanceTo(expected) < 1e-6, `(${x}, ${y}, ${z}) lệch bản đồ`);
+  }
 });
 
 test("camera mặc định đứng trên mục tiêu", () => {
