@@ -1,10 +1,3 @@
-/**
- * Tòa B và Tòa C lấy từ tường trong map.glb sau rig Oxyz.
- *
- * map.glb chỉ có một mesh. Hai tòa không phải node riêng: tam giác vật liệu
- * UIT và FrontColor được gom theo cụm tường sát 12 cây sân giữa.
- * Tòa B là lăng trụ theo đa giác mép tường. Tòa C là hình chữ nhật song song pháp tuyến tường.
- */
 
 import { readFileSync } from "node:fs";
 import { distanceToRing, pointInRing, ringArea } from "../geometry/polygon2d.js";
@@ -381,10 +374,6 @@ function hullOfCenters(ids) {
   return ring;
 }
 
-/**
- * Dải thẳng dày nhất của mặt bằng. Tòa cong hoặc chữ L không được lấy bao lồi cả khối,
- * vì cạnh bao sẽ cắt qua sân. Dải giữ phần tường dài nhất còn nằm trong một băng hẹp.
- */
 function bestStripIds(mask, width) {
   const ids = [];
   for (let id = 0; id < mask.length; id++) if (mask[id]) ids.push(id);
@@ -436,10 +425,6 @@ function farthestInterior(ids, ring) {
   return best;
 }
 
-/**
- * Bao lồi của phần tường bám đường giữa dải. Cắt đỉnh nếu lòng khối
- * cách tường hơn 4 m, để cạnh không bắc qua sân hay khoảng trống của cung nhà.
- */
 function fitConvex(mask, width) {
   const strip = bestStripIds(mask, width);
   const points = strip.map((id) => ({ id, ...cellCenter(id) }));
@@ -497,7 +482,6 @@ function fitConvex(mask, width) {
   return ring;
 }
 
-/** Cắt cạnh dài của bao lồi nếu phía trong cạnh là khoảng trống, không phải tường. */
 function trimBridges(ring, mask) {
   let poly = ring.map((point) => ({ x: point.x, y: point.y }));
   const centroid = maskCentroid(mask);
@@ -654,7 +638,6 @@ function maskCentroid(mask) {
   return { x: x / (count || 1), y: y / (count || 1) };
 }
 
-/** Cắt bao lồi tại mặt tường giữa tâm nhà và cây, để khối không phủ sân. */
 function shaveCourtyard(hull, mask, trees) {
   let poly = hull.map((point) => ({ x: point.x, y: point.y }));
   const baseArea = Math.abs(ringArea(poly));
@@ -769,7 +752,6 @@ function triangleContains(point, a, b, c) {
   return !(hasNeg && hasPos);
 }
 
-/** Tai thật của đa giác lồi hoặc lõm: đỉnh lồi và đường chéo không nuốt đỉnh khác. */
 function capTriangles(nodes, offset, count, upward) {
   const order = [];
   for (let i = 0; i < count; i++) order.push(offset + i);
@@ -821,7 +803,6 @@ function pointSegDist(point, a, b) {
   return Math.hypot(point.x - (a.x + t * dx), point.y - (a.y + t * dy));
 }
 
-/** Giữ các góc tường, bỏ bậc thang raster nếu lệch dây cung dưới epsilon mét. */
 function simplifyOutline(ring, epsilon) {
   const pts = [];
   for (const point of ring) {
@@ -864,31 +845,56 @@ function simplifyOutline(ring, epsilon) {
   return [...keep].sort((a, b) => a - b).map((index) => pts[index]);
 }
 
-/** Mặt bằng Tòa B theo đường bao đã vẽ trên mặt bằng kiến trúc, ngược chiều kim đồng hồ. */
-const TOA_B_RING = [
-  { x: -30.38, y: 25.6 },
-  { x: -28.5, y: 16.5 },
-  { x: -26.2, y: 12.2 },
-  { x: -23.5, y: 10.2 },
-  { x: -21.5, y: 15.5 },
-  { x: -16.5, y: 18.5 },
-  { x: -13.24, y: 31.51 },
-  { x: -12.13, y: 39.95 },
-  { x: -8.01, y: 46.18 },
-  { x: -1.7, y: 48.48 },
-  { x: 10.03, y: 44.49 },
-  { x: 21.86, y: 51.99 },
-  { x: 21.97, y: 54.23 },
-  { x: 5.74, y: 63.84 },
-  { x: -4.69, y: 64.56 },
-  { x: -16.82, y: 61.9 },
-  { x: -26.35, y: 52.71 },
-  { x: -33.28, y: 36.98 },
-];
+function smoothClosed(ring, passes) {
+  let pts = ring.map((point) => ({ x: point.x, y: point.y }));
+  for (let pass = 0; pass < passes; pass++) {
+    const next = [];
+    for (let i = 0; i < pts.length; i++) {
+      const prev = pts[(i + pts.length - 1) % pts.length];
+      const curr = pts[i];
+      const nextPoint = pts[(i + 1) % pts.length];
+      next.push({
+        x: curr.x * 0.5 + (prev.x + nextPoint.x) * 0.25,
+        y: curr.y * 0.5 + (prev.y + nextPoint.y) * 0.25,
+      });
+    }
+    pts = next;
+  }
+  return pts;
+}
 
-/** Lăng trụ đứng của Tòa B theo đa giác mặt bằng đã chốt. */
-function outlinePrism(_mask, z0, z1) {
-  const ring = TOA_B_RING.map((point) => ({ x: point.x, y: point.y }));
+function resampleClosed(ring, step) {
+  if (ring.length < 3) return ring;
+  const seq = ring.concat([ring[0]]);
+  const out = [{ x: ring[0].x, y: ring[0].y }];
+  let acc = 0;
+  for (let i = 1; i < seq.length; i++) {
+    let ax = seq[i - 1].x;
+    let ay = seq[i - 1].y;
+    const bx = seq[i].x;
+    const by = seq[i].y;
+    let remain = Math.hypot(bx - ax, by - ay);
+    while (remain > 1e-6 && acc + remain >= step) {
+      const need = step - acc;
+      const t = need / remain;
+      ax += (bx - ax) * t;
+      ay += (by - ay) * t;
+      out.push({ x: ax, y: ay });
+      remain -= need;
+      acc = 0;
+    }
+    acc += remain;
+  }
+  if (out.length >= 2 && Math.hypot(out[0].x - out.at(-1).x, out[0].y - out.at(-1).y) < step * 0.45) out.pop();
+  return out.length >= 8 ? out : ring;
+}
+
+function outlinePrism(mask, z0, z1) {
+  const rounded = erode(dilate(mask, 2), 2);
+  const source = rounded.some((cell) => cell) ? rounded : mask;
+  const traced = largestRing(source);
+  let ring = resampleClosed(smoothClosed(traced, 28), 4);
+  ring = ring.map((point) => ({ x: round2(point.x), y: round2(point.y) }));
   if (ringArea(ring) < 0) ring.reverse();
   return { ring, mesh: convexPrism(ring, z0, z1) };
 }
@@ -1182,8 +1188,6 @@ export function campusBuildings() {
 export function studyRing() {
   return extractCampusBuildings().studyRing;
 }
-
-/** Tán giao mặt bằng dấu chân tường (phục vụ đối chiếu seed, không thay phép 3D). */
 export function canopyTouchesFootprint(tree, building) {
   if (pointInRing(tree.x0, tree.y0, building.ring)) return true;
   return distanceToRing(tree.x0, tree.y0, building.ring) <= tree.banKinhTan + 0.15;
