@@ -116,7 +116,7 @@ export class Viewer {
 
     this.ssm = new THREE.Group();
     this.ssm.name = "ssm";
-    this.ssm.rotation.x = SSM_ROTATION_X;
+    applySsmFrame(this.ssm);
 
     this.campusGroup = new THREE.Group();
     this.campusGroup.name = "nen-uit";
