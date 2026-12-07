@@ -17,6 +17,12 @@ export function gisToWorld(x, y, z) {
   return new THREE.Vector3(x, z, -yOnMap);
 }
 
+export function applySsmFrame(group) {
+  group.rotation.x = SSM_ROTATION_X;
+  group.scale.set(1, -1, 1);
+  group.position.set(0, 0, -2 * GIS_AXIS_Y);
+}
+
 export function displayAlignment(alignment) {
   return {
     rotationY: -alignment.rotationY,
