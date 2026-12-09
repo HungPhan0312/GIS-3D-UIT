@@ -253,7 +253,7 @@ export function buildBoundary(ring) {
   fill.raycast = () => {};
   group.add(fill);
 
-  const ribbon = ribbonGeometry(points, 1.6, 1.2);
+  const ribbon = ribbonGeometry(points, 0.45, 1.2);
   const band = new THREE.Mesh(
     ribbon,
     new THREE.MeshBasicMaterial({
