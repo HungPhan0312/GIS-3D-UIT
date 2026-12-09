@@ -1,8 +1,3 @@
-/**
- * Dựng BufferGeometry từ BODY → FACE → FACE_NODE → NODE.
- * Huong = 1 giữ thứ tự ThuTu 1-2-3. Huong = -1 đảo pháp tuyến.
- */
-
 import * as THREE from "three";
 
 const TRUNK_COLOR = 0x6d4428;
@@ -176,8 +171,10 @@ export function buildCoverageLayer(geometry, { color, opacity, z }) {
     for (const hole of rings.slice(1)) {
       shape.holes.push(new THREE.Path(ringToVectors(hole)));
     }
+    const geometry = dropHairlineTriangles(new THREE.ShapeGeometry(shape));
+    if (!geometry) continue;
     const mesh = new THREE.Mesh(
-      new THREE.ShapeGeometry(shape),
+      geometry,
       new THREE.MeshBasicMaterial({
         color,
         transparent: true,
@@ -193,6 +190,36 @@ export function buildCoverageLayer(geometry, { color, opacity, z }) {
     group.add(mesh);
   }
   return group.children.length ? group : null;
+}
+
+function dropHairlineTriangles(geometry) {
+  const position = geometry.getAttribute("position");
+  const index = geometry.getIndex();
+  const count = index ? index.count : position.count;
+  const vertex = (slot) => (index ? index.getX(slot) : slot);
+  const dst = [];
+  for (let i = 0; i + 2 < count; i += 3) {
+    const ia = vertex(i);
+    const ib = vertex(i + 1);
+    const ic = vertex(i + 2);
+    const ax = position.getX(ia);
+    const ay = position.getY(ia);
+    const bx = position.getX(ib);
+    const by = position.getY(ib);
+    const cx = position.getX(ic);
+    const cy = position.getY(ic);
+    if (![ax, ay, bx, by, cx, cy].every(Number.isFinite)) continue;
+    const longest = Math.max(Math.hypot(bx - ax, by - ay), Math.hypot(cx - bx, cy - by), Math.hypot(ax - cx, ay - cy));
+    const area = Math.abs((bx - ax) * (cy - ay) - (cx - ax) * (by - ay)) * 0.5;
+    const thickness = longest > 0 ? (2 * area) / longest : 0;
+    if (longest > 2 && thickness < 0.45) continue;
+    dst.push(ax, ay, position.getZ(ia), bx, by, position.getZ(ib), cx, cy, position.getZ(ic));
+  }
+  geometry.dispose();
+  if (dst.length < 9) return null;
+  const next = new THREE.BufferGeometry();
+  next.setAttribute("position", new THREE.Float32BufferAttribute(dst, 3));
+  return next;
 }
 
 function ringToVectors(ring) {
